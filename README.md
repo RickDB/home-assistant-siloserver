@@ -4,7 +4,7 @@
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Integration-18BCF2.svg)](https://www.home-assistant.io/)
 
 A custom Home Assistant integration for [SiloServer](https://siloserver.org/),
-built exclusively on Silo's native `/api/v1` API. Monitor active playback,
+built exclusively on Silo's native `/api/v2` API. Monitor active playback,
 inspect detailed session information, and start library scans from Home
 Assistant.
 
@@ -76,7 +76,7 @@ Use **Update** on the SiloServer download in HACS and restart Home Assistant. Fo
 a manual installation, replace the complete `custom_components/siloserver`
 directory with the new version before restarting.
 
-Version `0.5.1` provides one permanent **Now playing** media player alongside the
+Version `0.6.0` provides one permanent **Now playing** media player alongside the
 Plex-style stable activity sensor. During startup, the integration removes
 obsolete session and library entities from Home Assistant's entity registry.
 
