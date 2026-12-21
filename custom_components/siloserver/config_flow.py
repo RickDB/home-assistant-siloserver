@@ -11,7 +11,13 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import SiloApiClient, SiloAuthenticationError, SiloConnectionError, SiloError
+from .api import (
+    SiloApiClient,
+    SiloAuthenticationError,
+    SiloConnectionError,
+    SiloError,
+    SiloPermissionError,
+)
 from .const import (
     CONF_ACCESS_TOKEN,
     CONF_REFRESH_TOKEN,
@@ -64,6 +70,8 @@ class SiloServerConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_auth"
             except SiloConnectionError:
                 errors["base"] = "cannot_connect"
+            except SiloPermissionError:
+                errors["base"] = "permission_denied"
             except (SiloError, KeyError, TypeError):
                 errors["base"] = "unknown"
 

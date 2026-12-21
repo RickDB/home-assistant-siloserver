@@ -21,6 +21,10 @@ class SiloConnectionError(SiloError):
     """The server could not be reached."""
 
 
+class SiloPermissionError(SiloError):
+    """Silo refused the request for the signed-in account (HTTP 403)."""
+
+
 class SiloApiClient:
     """Small client for the native /api/v2 Silo API."""
 
@@ -38,14 +42,22 @@ class SiloApiClient:
         self.verify_ssl = verify_ssl
         self.access_token = access_token
         self.refresh_token = refresh_token
+        # Once an account has household profiles, Silo only grants admin access
+        # to requests that name the primary profile in X-Profile-Id.
+        self.profile_id: str | None = None
+        self._profile_resolved = False
 
     async def _request(
         self, method: str, path: str, *, retry_auth: bool = True, **kwargs: Any
     ) -> Any:
+        if not path.startswith(("/auth/", "/profiles")):
+            await self._async_ensure_profile()
         headers = dict(kwargs.pop("headers", {}))
         headers.setdefault("User-Agent", "Home Assistant SiloServer")
         if self.access_token:
             headers["Authorization"] = f"Bearer {self.access_token}"
+        if self.profile_id and not path.startswith("/auth/"):
+            headers["X-Profile-Id"] = self.profile_id
         try:
             response = await self._session.request(
                 method,
@@ -65,8 +77,15 @@ class SiloApiClient:
 
     @staticmethod
     async def _decode(response: ClientResponse) -> Any:
-        if response.status in (401, 403):
-            raise SiloAuthenticationError(f"Silo rejected the request ({response.status})")
+        if response.status == 401:
+            raise SiloAuthenticationError("Silo rejected the credentials (401)")
+        if response.status == 403:
+            try:
+                body = await response.json()
+                detail = body.get("detail") or body.get("title")
+            except (ValueError, ClientError):
+                detail = None
+            raise SiloPermissionError(detail or "Silo denied the request (403)")
         if response.status >= 400:
             try:
                 body = await response.json()
@@ -100,6 +119,23 @@ class SiloApiClient:
         )
         self.access_token = data["access_token"]
         self.refresh_token = data["refresh_token"]
+
+    async def _async_ensure_profile(self) -> None:
+        """Find the account's primary profile once, so admin calls can name it."""
+        if self._profile_resolved or not self.access_token:
+            return
+        self._profile_resolved = True
+        try:
+            data = await self._request("GET", "/profiles")
+        except (SiloAuthenticationError, SiloConnectionError):
+            self._profile_resolved = False
+            raise
+        except SiloError:
+            # Servers without household profiles: send no profile header.
+            return
+        items = data.get("items", []) if isinstance(data, dict) else data or []
+        primary = next((p for p in items if p.get("is_primary")), None)
+        self.profile_id = primary["id"] if primary else None
 
     async def async_me(self) -> dict[str, Any]:
         return await self._request("GET", "/auth/me")

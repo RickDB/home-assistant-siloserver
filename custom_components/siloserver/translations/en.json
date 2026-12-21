@@ -16,6 +16,7 @@
       "cannot_connect": "Unable to connect to SiloServer",
       "invalid_auth": "Invalid username or password",
       "admin_required": "A Silo administrator account is required",
+      "permission_denied": "Silo denied access to this account. If the account has household profiles, make sure its primary profile has no PIN.",
       "unknown": "Unexpected error while connecting to SiloServer"
     },
     "abort": {
